@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RJ and Esther ring</title>
+<meta name="claude:search" content="An interactive 3D viewer for a handmade silver ring design. Drag to rotate the ring and pinch or scroll to zoom in on the etched lettering and the raised wave-shaped bar soldered around the band. Looks like a jeweler's product viewer on a soft studio background.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#1b1b1d);--bg2:light-dark(#dcdad4,#0f0f10);--ink:light-dark(#2b2a27,#ebe9e4);--mute:light-dark(#6d6a64,#a19e97);--btn:light-dark(#ffffffcc,#2a2a2dcc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 40%,var(--bg) 40%,var(--bg2));color:var(--ink);font:16px/1.5 "Courier Prime","Courier New",monospace;overflow:hidden}
+header{position:fixed;top:0;left:0;right:0;padding:20px 24px;pointer-events:none;z-index:2}
+h1{margin:0;font-size:clamp(28px,5vw,44px);line-height:1.05;font-weight:700}
+p{margin:6px 0 0;color:var(--mute);font-size:15px}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+nav{position:fixed;bottom:20px;left:0;right:0;display:flex;gap:10px;justify-content:center;z-index:2;flex-wrap:wrap;padding:0 16px}
+button{font:inherit;font-size:16px;color:var(--ink);background:var(--btn);border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer;backdrop-filter:blur(6px)}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);z-index:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>RJ &amp; Esther</h1>
+  <p>Drag to turn the ring. Scroll or pinch to look closer.</p>
+</header>
+<div id="load">Loading the ring…</div>
+<canvas id="c" aria-label="3D view of the ring"></canvas>
+<nav>
+  <button id="spin" type="button">Pause spin</button>
+  <button id="reset" type="button">Reset view</button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+// ===================== DESIGN SETTINGS (edit these) =====================
+const RING = {
+  text: "RJ E* ",      // one repeat of the etched text (trailing space = gap)
+  repeats: 4,          // how many times it goes around
+  font: "Courier Prime",
+  waves: 2,            // whole waves around the ring
+  phase: 0.6,          // where the wave starts (radians)
+  amp: 0.29,           // wave height, as a share of band width
+  width: 6.5,          // band width (mm)
+  inner: 17.3,         // inner diameter (mm)
+  wall: 1.4,           // wall thickness (mm)
+  bar: 0.65,           // square bar size (mm)
+  patina: true,        // darken the etched letters
+  metal: 0xe9e7e3      // silver; gold would be 0xf2cf86
+};
+// =======================================================================
+
+const Ri = RING.inner / 2, Ro = Ri + RING.wall, Wd = RING.width;
+const er = 0.45, ir = 0.2;            // outer / inner edge rounding
+const flatH = Wd - 2 * er;
+const circ = 2 * Math.PI * Ro;
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+// jeweler's light tent: dim room with a few bright softboxes, so the metal shows contrast
+function studio() {
+  const s = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16),
+    new THREE.MeshBasicMaterial({color: 0x2a2a2c, side: THREE.BackSide}));
+  s.add(room);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({color: 0x161616}));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -12; s.add(floor);
+  const box = (w, h, v, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color: new THREE.Color(v, v, v)}));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
+  };
+  box(30, 18, 3.0, -22, 28, 10);   // big softbox upper left
+  box(6, 50, 2.2, 32, 6, -8);      // tall strip right
+  box(40, 40, 1.4, 0, 40, 0);      // overhead
+  box(24, 10, 0.9, 0, 4, 38);      // soft fill behind the viewer
+  box(8, 30, 1.2, -30, 0, -25);    // rim light back left
+  return s;
+}
+scene.environment = pmrem.fromScene(studio(), 0.02).texture;
+const key = new THREE.DirectionalLight(0xffffff, 1.2);
+key.position.set(-20, 30, 25);
+scene.add(key);
+
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 500);
+const home = new THREE.Vector3(0, 19, 52);
+camera.position.copy(home);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 22;
+controls.maxDistance = 110;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.4;
+
+// ---------- surface maps for the outer band (text) ----------
+function bandMaps() {
+  const W = 4096, H = Math.round(W * flatH / circ);
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const str = RING.text.repeat(RING.repeats);
+  const draw = (ctx, fill) => {
+    ctx.font = `700 100px "${RING.font}", "Courier New", monospace`;
+    const size = 100 * W / ctx.measureText(str).width;
+    ctx.font = `700 ${size}px "${RING.font}", "Courier New", monospace`;
+    const m = ctx.measureText("RJE");
+    const y = H / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    ctx.fillStyle = fill;
+    ctx.textBaseline = 'alphabetic';
+    for (const dx of [-W, 0, W]) ctx.fillText(str, dx, y);
+  };
+  const color = mk(), cc = color.getContext('2d');
+  cc.fillStyle = '#ffffff'; cc.fillRect(0, 0, W, H);
+  draw(cc, RING.patina ? '#3a3835' : '#d8d6d2');
+  const bump = mk(), bc = bump.getContext('2d');
+  bc.fillStyle = '#ffffff'; bc.fillRect(0, 0, W, H);
+  draw(bc, '#000000');
+  // G = roughness, B = metalness
+  const rm = mk(), rc = rm.getContext('2d');
+  rc.fillStyle = 'rgb(0,56,255)'; rc.fillRect(0, 0, W, H);
+  draw(rc, RING.patina ? 'rgb(0,190,90)' : 'rgb(0,120,255)');
+  const tex = c => { const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+  const map = tex(color); map.encoding = THREE.sRGBEncoding;
+  return {map, bumpMap: tex(bump), roughnessMap: tex(rm), metalnessMap: tex(rm)};
+}
+
+function build() {
+  const group = new THREE.Group();
+  const plain = new THREE.MeshStandardMaterial({color: RING.metal, metalness: 1, roughness: 0.2});
+
+  // outer band face with etched text
+  const maps = bandMaps();
+  const outer = new THREE.Mesh(
+    new THREE.CylinderGeometry(Ro, Ro, flatH, 720, 1, true),
+    new THREE.MeshStandardMaterial({color: RING.metal, metalness: 1, roughness: 1, bumpScale: 0.035, ...maps})
+  );
+  group.add(outer);
+
+  // rounded edges + flat sides + inner wall, as one lathe profile
+  const pts = [];
+  const arc = (cx, cy, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push(new THREE.Vector2(cx + r * Math.cos(a), cy + r * Math.sin(a))); } };
+  arc(Ro - er, Wd / 2 - er, er, 0, Math.PI / 2, 16);               // outer top edge
+  arc(Ri + ir, Wd / 2 - ir, ir, Math.PI / 2, Math.PI, 10);          // inner top edge
+  arc(Ri + ir, -Wd / 2 + ir, ir, Math.PI, 1.5 * Math.PI, 10);       // inner bottom edge
+  arc(Ro - er, -Wd / 2 + er, er, 1.5 * Math.PI, 2 * Math.PI, 16);   // outer bottom edge
+  const lathe = new THREE.LatheGeometry(pts, 360);
+  group.add(new THREE.Mesh(lathe, plain));
+
+  // square bar following the wave, sitting on the surface
+  const N = 1600, A = RING.amp * Wd, s = RING.bar, h = s / 2, sink = 0.06;
+  const P = t => { const th = 2 * Math.PI * t; return new THREE.Vector3(Ro * Math.sin(th), A * Math.sin(RING.waves * th + RING.phase), Ro * Math.cos(th)); };
+  const pos = [], nor = [], idx = [];
+  const faces = [[0, 1], [1, 2], [2, 3]];   // side, top, side
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, th = 2 * Math.PI * t;
+    const p = P(t), T = P(t + 1e-4).sub(P(t - 1e-4)).normalize();
+    const n = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
+    const b = new THREE.Vector3().crossVectors(T, n).normalize();
+    const c = [
+      p.clone().addScaledVector(n, -sink).addScaledVector(b, -h),
+      p.clone().addScaledVector(n, s).addScaledVector(b, -h),
+      p.clone().addScaledVector(n, s).addScaledVector(b, h),
+      p.clone().addScaledVector(n, -sink).addScaledVector(b, h)
+    ];
+    const fn = [b.clone().negate(), n, b];
+    faces.forEach(([a, z], f) => {
+      for (const v of [c[a], c[z]]) { pos.push(v.x, v.y, v.z); nor.push(fn[f].x, fn[f].y, fn[f].z); }
+    });
+  }
+  const stride = 6;
+  for (let i = 0; i < N; i++) for (let f = 0; f < 3; f++) {
+    const a = i * stride + f * 2, b2 = (i + 1) * stride + f * 2;
+    idx.push(a, b2, a + 1, a + 1, b2, b2 + 1);
+  }
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  bg.setIndex(idx);
+  const barMat = new THREE.MeshStandardMaterial({color: RING.metal, metalness: 1, roughness: 0.14, side: THREE.DoubleSide});
+  group.add(new THREE.Mesh(bg, barMat));
+
+  // soft contact shadow
+  const sc = document.createElement('canvas'); sc.width = sc.height = 256;
+  const sx = sc.getContext('2d'), g = sx.createRadialGradient(128, 128, 40, 128, 128, 128);
+  g.addColorStop(0, 'rgba(0,0,0,0.35)'); g.addColorStop(0.55, 'rgba(0,0,0,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  sx.fillStyle = g; sx.fillRect(0, 0, 256, 256);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(Ro * 3, Ro * 3),
+    new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false}));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = -Wd / 2 - 0.05;
+  group.add(shadow);
+  return group;
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = 30;
+  camera.updateProjectionMatrix();
+  // back the camera off far enough that the whole ring fits the screen's width
+  const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(15)) * camera.aspect);
+  const d = Math.max(55, (Ro + 3) / Math.tan(half));
+  const dir = camera.position.clone().normalize();
+  home.copy(new THREE.Vector3(0, 19, 52).normalize().multiplyScalar(d));
+  camera.position.copy(dir.multiplyScalar(Math.min(Math.max(camera.position.length(), d * 0.9), d * 1.4)));
+  controls.maxDistance = Math.max(110, d * 2);
+}
+addEventListener('resize', resize);
+
+const spinBtn = document.getElementById('spin');
+const setSpin = on => { controls.autoRotate = on; spinBtn.textContent = on ? 'Pause spin' : 'Spin'; };
+spinBtn.addEventListener('click', () => setSpin(!controls.autoRotate));
+document.getElementById('reset').addEventListener('click', () => { camera.position.copy(home); controls.target.set(0, 0, 0); controls.update(); });
+controls.addEventListener('start', () => setSpin(false));
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) setSpin(false);
+
+const fontReady = Promise.race([
+  document.fonts.load(`700 100px "${RING.font}"`),
+  new Promise(r => setTimeout(r, 2500))
+]);
+fontReady.then(() => {
+  scene.add(build());
+  document.getElementById('load').remove();
+  resize();
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+});
+}
+</script>
+</body>
+</html>
