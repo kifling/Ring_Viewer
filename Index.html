@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RJ and Esther ring</title>
+<meta name="claude:search" content="An interactive 3D viewer for a handmade silver ring design, with tabs for a rotatable 3D model, still product views and the flat unrolled layout of the band. A small design panel changes the etched text, the number of waves in the soldered bar, and the lighting. Looks like a jeweler's product configurator on a soft studio background.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#1b1b1d);--bg2:light-dark(#dcdad4,#0f0f10);--ink:light-dark(#2b2a27,#ebe9e4);--mute:light-dark(#6d6a64,#a19e97);--card:light-dark(#f7f6f3,#242427);--line:light-dark(#d2cfc8,#3a3a3e);--acc:light-dark(#8a5a2b,#e0b27a);--btn:light-dark(#ffffffd9,#2a2a2dd9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 45%,var(--bg) 40%,var(--bg2));color:var(--ink);font:16px/1.5 "Courier Prime","Courier New",monospace;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:end;gap:12px 24px;padding:18px 24px 10px;z-index:3}
+.title{flex:1 1 260px}
+h1{margin:0;font-size:clamp(28px,5vw,44px);line-height:1.05;font-weight:700}
+.hint{margin:4px 0 0;color:var(--mute);font-size:14px}
+.tabs{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--btn)}
+.tabs a,.tabs button{font:inherit;font-size:15px;color:var(--ink);text-decoration:none;border:0;background:none;border-radius:999px;min-height:40px;padding:0 16px;display:grid;place-items:center;cursor:pointer}
+.tabs a[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs button[aria-expanded=true]{background:var(--acc);color:var(--bg)}
+main{flex:1;position:relative;transition:margin .25s}
+section{position:absolute;inset:0;overflow:auto}
+section[hidden]{display:none}
+#stage{overflow:hidden}
+#c{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+.bar3d{position:absolute;bottom:20px;left:0;right:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 16px}
+button{font:inherit;font-size:16px;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer;backdrop-filter:blur(6px)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;padding:8px 24px 32px;max-width:1240px;margin:0 auto}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+figure img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:radial-gradient(ellipse at 50% 45%,#f1f0ec 40%,#dddad4)}
+figcaption{padding:10px 14px;font-size:15px;color:var(--mute)}
+.flat{padding:8px 24px 32px;max-width:1240px;margin:0 auto}
+.strip{overflow-x:auto;padding-bottom:6px}
+.flat canvas{display:block;border-radius:6px}
+.flat p{color:var(--mute);font-size:15px;margin:14px 0 0}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+aside{position:fixed;z-index:4;right:0;top:0;bottom:0;width:340px;background:var(--card);border-left:1px solid var(--line);padding:18px 20px 28px;overflow:auto;box-shadow:-8px 0 30px #0002}
+aside[hidden]{display:none}
+aside h2{margin:0;font-size:22px;line-height:1.1}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.ph button{min-height:40px;padding:0 14px}
+fieldset{border:0;border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0}
+legend{font-weight:700;padding:0;font-size:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:15px}
+.row output{color:var(--mute)}
+.lbl{display:block;margin-top:10px;font-size:15px}
+input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px;width:100%;margin-top:6px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.step{display:flex;align-items:center;gap:8px}
+.step button{min-height:40px;width:44px;padding:0}
+.step b{min-width:1.5em;text-align:center}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.seg button{min-height:40px;padding:0 8px;font-size:15px;border-radius:10px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#resetD{width:100%;margin-top:18px}
+@media(min-width:901px){body.open main,body.open header{margin-right:340px}}
+@media(max-width:900px){aside{top:auto;left:0;width:auto;max-height:62vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 30px #0003}}
+@media(max-width:600px){header{padding:14px 16px 8px}.tabs a,.tabs button{padding:0 11px}.grid,.flat{padding:8px 16px 24px}}
+@media(prefers-reduced-motion:reduce){main{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>RJ &amp; Esther</h1>
+    <p class="hint" id="hint">Drag to turn the ring. Scroll or pinch to look closer.</p>
+  </div>
+  <nav class="tabs" role="tablist">
+    <a href="#ring" id="t-ring" role="tab">3D</a>
+    <a href="#views" id="t-views" role="tab">Views</a>
+    <a href="#flat" id="t-flat" role="tab">Flat</a>
+    <button type="button" id="openD" aria-expanded="false" aria-controls="panel">Design</button>
+  </nav>
+</header>
+
+<main>
+  <section id="stage" role="tabpanel">
+    <div id="load">Loading the ring…</div>
+    <canvas id="c" aria-label="3D view of the ring"></canvas>
+    <div class="bar3d">
+      <button id="spin" type="button">Pause spin</button>
+      <button id="reset" type="button">Reset view</button>
+    </div>
+  </section>
+  <section id="views" role="tabpanel" hidden>
+    <div class="grid" id="shots"></div>
+  </section>
+  <section id="flatp" role="tabpanel" hidden>
+    <div class="flat">
+      <div class="strip" id="strip"><canvas id="flatc" aria-label="Flat layout of the band"></canvas></div>
+      <p>The band unrolled flat, as it would be laid out before forming. The left edge meets the right edge at the join. On a small screen, scroll the strip sideways to see all of it.</p>
+    </div>
+  </section>
+</main>
+
+<aside id="panel" hidden aria-label="Design settings">
+  <div class="ph"><h2>Design</h2><button type="button" id="closeD">Done</button></div>
+  <fieldset>
+    <legend>Lettering</legend>
+    <label class="lbl" for="f-text">Text</label>
+    <input type="text" id="f-text" maxlength="24" autocomplete="off" spellcheck="false">
+    <div class="row"><label for="f-rep">Times around</label><output id="o-rep"></output></div>
+    <input type="range" id="f-rep" min="1" max="8" step="1">
+  </fieldset>
+  <fieldset>
+    <legend>Solder bar</legend>
+    <div class="row"><label for="f-bar">Show the bar</label><input type="checkbox" id="f-bar"></div>
+    <div class="row"><span>Waves</span><span class="step"><button type="button" id="wm" aria-label="Fewer waves">−</button><b id="o-wav"></b><button type="button" id="wp" aria-label="More waves">+</button></span></div>
+  </fieldset>
+  <fieldset>
+    <legend>Lighting</legend>
+    <div class="seg" id="f-light">
+      <button type="button" data-v="studio">Studio</button>
+      <button type="button" data-v="soft">Soft</button>
+      <button type="button" data-v="warm">Warm</button>
+      <button type="button" data-v="dramatic">Dramatic</button>
+    </div>
+  </fieldset>
+  <button type="button" id="resetD">Back to the original design</button>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+// ===================== DESIGN SETTINGS (edit these) =====================
+const DESIGN = {
+  text: "RJ E*",       // one repeat of the etched text (a space is added between repeats)
+  repeats: 4,          // how many times it goes around
+  font: "Courier Prime",
+  bar: true,           // show the soldered bar
+  waves: 2,            // whole waves around the ring
+  phase: 0.6,          // where the wave starts (radians)
+  amp: 0.29,           // wave height, as a share of band width
+  barSize: 0.65,       // square bar size (mm)
+  patina: true,        // darken the etched letters
+  metal: "silver",     // silver | gold | rose
+  light: "studio",     // studio | soft | warm | dramatic
+  lightAngle: 0,       // degrees
+  width: 6.5,          // band width (mm)
+  inner: 17.3,         // inner diameter (mm)
+  wall: 1.4            // wall thickness (mm)
+};
+// =======================================================================
+
+const METALS = {silver: 0xe9e7e3, gold: 0xf2cd85, rose: 0xf0b8a0};
+const LIGHTS = {
+  studio:   {room: 0x2a2a2c, floor: 0x161616, tint: [1, 1, 1], k: [3.0, 2.2, 1.4, 0.9, 1.2], exp: 1.25},
+  soft:     {room: 0x8a8a8c, floor: 0x5a5a5a, tint: [1, 1, 1], k: [1.6, 1.3, 1.5, 1.2, 1.0], exp: 1.0},
+  warm:     {room: 0x3a2e24, floor: 0x1c1610, tint: [1, 0.82, 0.6], k: [3.0, 1.6, 1.2, 0.8, 0.6], exp: 1.2},
+  dramatic: {room: 0x0a0a0b, floor: 0x050505, tint: [1, 1, 1], k: [4.2, 0.4, 0.3, 0.15, 2.0], exp: 1.3}
+};
+
+const S = {...DESIGN};
+const $ = id => document.getElementById(id);
+const Ri = () => S.inner / 2, Ro = () => Ri() + S.wall;
+const er = 0.45, ir = 0.2;
+const flatH = () => S.width - 2 * er;
+const circ = () => 2 * Math.PI * Ro();
+const str = () => (S.text + " ").repeat(S.repeats);
+const fontAt = px => `700 ${px}px "${S.font}", "Courier New", monospace`;
+let tab = 'ring';
+
+// ---------- renderer, scene, camera ----------
+const canvas = $('c'), stage = $('stage');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+const key = new THREE.DirectionalLight(0xffffff, 1.2);
+scene.add(key);
+
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 600);
+const HOME_DIR = new THREE.Vector3(0, 19, 52).normalize();
+let homeDist = 55;
+camera.position.copy(HOME_DIR).multiplyScalar(homeDist);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 22;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.4;
+
+// ---------- lighting: a light tent of softboxes, reflected by the metal ----------
+function studio(p, angle) {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({color: p.room, side: THREE.BackSide})));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({color: p.floor}));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -12; s.add(floor);
+  const rig = new THREE.Group(); rig.rotation.y = THREE.MathUtils.degToRad(angle); s.add(rig);
+  const box = (w, h, v, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color: new THREE.Color(v * p.tint[0], v * p.tint[1], v * p.tint[2]), side: THREE.DoubleSide}));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); rig.add(m);
+  };
+  box(30, 18, p.k[0], -22, 28, 10);   // big softbox upper left
+  box(6, 50, p.k[1], 32, 6, -8);      // tall strip right
+  box(40, 40, p.k[2], 0, 40, 0);      // overhead
+  box(24, 10, p.k[3], 0, 4, 38);      // fill behind the viewer
+  box(8, 30, p.k[4], -30, 0, -25);    // rim light back left
+  return s;
+}
+let envRT = null;
+function applyLight() {
+  const p = LIGHTS[S.light] || LIGHTS.studio;
+  if (envRT) envRT.dispose();
+  envRT = pmrem.fromScene(studio(p, S.lightAngle), 0.02);
+  scene.environment = envRT.texture;
+  renderer.toneMappingExposure = p.exp;
+  const a = THREE.MathUtils.degToRad(S.lightAngle);
+  key.position.set(-20 * Math.cos(a) + 25 * Math.sin(a), 30, 25 * Math.cos(a) + 20 * Math.sin(a));
+  key.color.setRGB(...p.tint);
+  key.intensity = S.light === 'soft' ? 0.6 : 1.2;
+}
+
+// ---------- text maps for the outer band ----------
+function drawText(ctx, W, H, fill) {
+  ctx.font = fontAt(100);
+  const size = 100 * W / ctx.measureText(str()).width;
+  ctx.font = fontAt(size);
+  const m = ctx.measureText("RJE");
+  const y = H / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  ctx.fillStyle = fill;
+  ctx.textBaseline = 'alphabetic';
+  for (const dx of [-W, 0, W]) ctx.fillText(str(), dx, y);
+}
+function bandMaps() {
+  const W = 4096, H = Math.round(W * flatH() / circ());
+  const mk = (bg, fill) => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, W, H); drawText(x, W, H, fill);
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  };
+  const map = mk('#ffffff', S.patina ? '#3a3835' : '#d8d6d2'); map.encoding = THREE.sRGBEncoding;
+  const rm = mk('rgb(0,56,255)', S.patina ? 'rgb(0,190,90)' : 'rgb(0,120,255)');   // G roughness, B metalness
+  return {map, bumpMap: mk('#ffffff', '#000000'), roughnessMap: rm, metalnessMap: rm};
+}
+
+// ---------- geometry ----------
+const plain = new THREE.MeshStandardMaterial({metalness: 1, roughness: 0.2});
+const outerMat = new THREE.MeshStandardMaterial({metalness: 1, roughness: 1, bumpScale: 0.035});
+const barMat = new THREE.MeshStandardMaterial({metalness: 1, roughness: 0.14, side: THREE.DoubleSide});
+let barMesh = null;
+
+function buildBody() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(Ro(), Ro(), flatH(), 720, 1, true), outerMat));
+  const pts = [];
+  const arc = (cx, cy, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push(new THREE.Vector2(cx + r * Math.cos(a), cy + r * Math.sin(a))); } };
+  const W = S.width;
+  arc(Ro() - er, W / 2 - er, er, 0, Math.PI / 2, 16);
+  arc(Ri() + ir, W / 2 - ir, ir, Math.PI / 2, Math.PI, 10);
+  arc(Ri() + ir, -W / 2 + ir, ir, Math.PI, 1.5 * Math.PI, 10);
+  arc(Ro() - er, -W / 2 + er, er, 1.5 * Math.PI, 2 * Math.PI, 16);
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 360), plain));
+  const sc = document.createElement('canvas'); sc.width = sc.height = 256;
+  const sx = sc.getContext('2d'), gr = sx.createRadialGradient(128, 128, 40, 128, 128, 128);
+  gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  sx.fillStyle = gr; sx.fillRect(0, 0, 256, 256);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(Ro() * 3, Ro() * 3), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false}));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = -W / 2 - 0.05;
+  g.add(sh);
+  scene.add(g);
+}
+
+const wave = th => S.amp * S.width * Math.sin(S.waves * th + S.phase);
+
+function barGeometry() {
+  const N = 1600, s = S.barSize, h = s / 2, sink = 0.06, R = Ro();
+  const P = t => { const th = 2 * Math.PI * t; return new THREE.Vector3(R * Math.sin(th), wave(th), R * Math.cos(th)); };
+  const pos = [], nor = [], idx = [];
+  const faces = [[0, 1], [1, 2], [2, 3]];   // side, top, side
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, th = 2 * Math.PI * t;
+    const p = P(t), T = P(t + 1e-4).sub(P(t - 1e-4)).normalize();
+    const n = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
+    const b = new THREE.Vector3().crossVectors(T, n).normalize();
+    const c = [
+      p.clone().addScaledVector(n, -sink).addScaledVector(b, -h),
+      p.clone().addScaledVector(n, s).addScaledVector(b, -h),
+      p.clone().addScaledVector(n, s).addScaledVector(b, h),
+      p.clone().addScaledVector(n, -sink).addScaledVector(b, h)
+    ];
+    const fn = [b.clone().negate(), n, b];
+    faces.forEach(([a, z], f) => { for (const v of [c[a], c[z]]) { pos.push(v.x, v.y, v.z); nor.push(fn[f].x, fn[f].y, fn[f].z); } });
+  }
+  for (let i = 0; i < N; i++) for (let f = 0; f < 3; f++) {
+    const a = i * 6 + f * 2, b2 = (i + 1) * 6 + f * 2;
+    idx.push(a, b2, a + 1, a + 1, b2, b2 + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+// rebuild only the parts whose settings changed
+let last = {};
+const changed = (...k) => k.some(x => last[x] !== S[x]);
+function apply() {
+  if (changed('text', 'repeats', 'patina')) {
+    for (const k of ['map', 'bumpMap', 'roughnessMap']) outerMat[k]?.dispose();
+    Object.assign(outerMat, bandMaps()); outerMat.needsUpdate = true;
+  }
+  if (changed('waves', 'amp', 'phase', 'barSize')) {
+    if (barMesh) { barMesh.geometry.dispose(); barMesh.geometry = barGeometry(); }
+    else { barMesh = new THREE.Mesh(barGeometry(), barMat); scene.add(barMesh); }
+  }
+  barMesh.visible = S.bar;
+  if (changed('metal')) for (const m of [plain, outerMat, barMat]) m.color.setHex(METALS[S.metal] || METALS.silver);
+  if (changed('light', 'lightAngle')) applyLight();
+  last = {...S};
+  if (tab === 'views') queueShots();
+  if (tab === 'flat') drawFlat();
+}
+window.claude?.hot?.snapshot?.(() => ({...S}));
+
+// ---------- 3D sizing ----------
+function fitDist(aspect) {
+  const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(15)) * aspect);
+  return Math.max(55, (Ro() + 3) / Math.tan(half));
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  homeDist = fitDist(camera.aspect);
+  const len = camera.position.length();
+  camera.position.setLength(Math.min(Math.max(len, homeDist * 0.9), homeDist * 1.4));
+  controls.maxDistance = Math.max(110, homeDist * 2);
+}
+const mainObs = new ResizeObserver(() => { resize(); if (tab === 'flat') drawFlat(); });
+mainObs.observe(document.querySelector('main'));
+
+// ---------- still views ----------
+const SHOTS = [
+  ['Front', [0, 19, 52]],
+  ['Back', [0, 19, -52]],
+  ['Side, at eye level', [52, 3, 8]],
+  ['From above', [0.01, 60, 6]]
+];
+let shotTimer = 0;
+function queueShots() { clearTimeout(shotTimer); shotTimer = setTimeout(renderShots, 120); }
+function renderShots() {
+  const cam = new THREE.PerspectiveCamera(30, 4 / 3, 1, 600);
+  const pr = renderer.getPixelRatio();
+  renderer.setPixelRatio(1);
+  renderer.setSize(960, 720, false);
+  const d = fitDist(4 / 3) * 0.92;
+  const out = SHOTS.map(([label, p]) => {
+    cam.position.set(...p).setLength(d); cam.lookAt(0, 0, 0);
+    renderer.render(scene, cam);
+    return [label, renderer.domElement.toDataURL('image/png')];
+  });
+  renderer.setPixelRatio(pr);
+  resize();
+  $('shots').replaceChildren(...out.map(([label, url]) => {
+    const f = document.createElement('figure'), im = new Image(), c = document.createElement('figcaption');
+    im.src = url; im.alt = 'The ring, ' + label.toLowerCase(); c.textContent = label;
+    f.append(im, c); return f;
+  }));
+}
+
+// ---------- flat layout ----------
+function drawFlat() {
+  const cv = $('flatc'), boxW = $('strip').clientWidth;
+  if (!boxW) return;
+  const dpr = Math.min(devicePixelRatio, 2);
+  const BW = 3200, ppm = BW / circ(), BH = Math.round(S.width * ppm);
+  const b = document.createElement('canvas'); b.width = BW; b.height = BH;
+  const x = b.getContext('2d');
+  const metal = new THREE.Color(METALS[S.metal] || METALS.silver);
+  const tone = k => `rgb(${[metal.r, metal.g, metal.b].map(v => Math.round(Math.min(255, v * 255 * k))).join(',')})`;
+  const g = x.createLinearGradient(0, 0, 0, BH);
+  g.addColorStop(0, tone(0.62)); g.addColorStop(0.07, tone(1)); g.addColorStop(0.2, tone(0.9));
+  g.addColorStop(0.55, tone(0.84)); g.addColorStop(0.82, tone(0.97)); g.addColorStop(0.95, tone(0.78)); g.addColorStop(1, tone(0.55));
+  x.fillStyle = g; x.fillRect(0, 0, BW, BH);
+  // etched text in the flat part of the band, with a light lip below each stroke
+  const t = document.createElement('canvas'); t.width = BW; t.height = Math.round(flatH() * ppm);
+  const tl = document.createElement('canvas'); tl.width = t.width; tl.height = t.height;
+  drawText(t.getContext('2d'), BW, t.height, S.patina ? '#34322f' : tone(0.6));
+  drawText(tl.getContext('2d'), BW, t.height, 'rgba(255,255,255,0.7)');
+  x.drawImage(tl, 0, er * ppm + 2);
+  x.drawImage(t, 0, er * ppm);
+  // soldered bar
+  if (S.bar) {
+    const path = new Path2D();
+    for (let i = 0; i <= 600; i++) {
+      const u = i / 600, px = u * BW, py = BH / 2 - wave(2 * Math.PI * u) * ppm;
+      i ? path.lineTo(px, py) : path.moveTo(px, py);
+    }
+    const bw = S.barSize * ppm;
+    x.lineJoin = 'round';
+    x.save(); x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = bw * 0.6; x.shadowOffsetY = bw * 0.35;
+    x.strokeStyle = tone(0.5); x.lineWidth = bw + 3; x.stroke(path); x.restore();
+    x.strokeStyle = tone(0.92); x.lineWidth = bw; x.stroke(path);
+    x.save(); x.translate(0, -bw * 0.12); x.strokeStyle = 'rgba(255,255,255,0.65)'; x.lineWidth = bw * 0.3; x.stroke(path); x.restore();
+  }
+  // one continuous strip; keep it at least 110px tall, scrolling sideways when the screen is narrow
+  const cssW = Math.max(boxW, Math.round(110 * BW / BH)), outH = cssW * BH / BW;
+  cv.width = Math.round(cssW * dpr); cv.height = Math.round(outH * dpr);
+  cv.style.width = cssW + 'px'; cv.style.height = outH + 'px';
+  const o = cv.getContext('2d');
+  o.setTransform(dpr, 0, 0, dpr, 0, 0);
+  o.drawImage(b, 0, 0, cssW, outH);
+}
+
+// ---------- tabs ----------
+const TABS = {ring: 'stage', views: 'views', flat: 'flatp'};
+const HINT = {
+  ring: 'Drag to turn the ring. Scroll or pinch to look closer.',
+  views: 'Still views of the ring from four sides.',
+  flat: 'The band as a flat strip, before it is formed into a ring.'
+};
+function route() {
+  const h = location.hash.slice(1);
+  tab = TABS[h] ? h : 'ring';
+  for (const [k, id] of Object.entries(TABS)) { $(id).hidden = k !== tab; $('t-' + k).setAttribute('aria-selected', k === tab); }
+  $('hint').textContent = HINT[tab];
+  if (tab === 'ring') resize();
+  if (tab === 'views') queueShots();
+  if (tab === 'flat') drawFlat();
+}
+addEventListener('hashchange', route);
+
+// ---------- design panel ----------
+const panel = $('panel');
+const setPanel = open => { panel.hidden = !open; $('openD').setAttribute('aria-expanded', open); document.body.classList.toggle('open', open); };
+$('openD').addEventListener('click', () => setPanel(panel.hidden));
+$('closeD').addEventListener('click', () => setPanel(false));
+
+function syncForm() {
+  if (document.activeElement !== $('f-text')) $('f-text').value = S.text;
+  $('f-rep').value = S.repeats; $('o-rep').textContent = S.repeats;
+  $('f-bar').checked = S.bar;
+  $('o-wav').textContent = S.waves;
+  for (const b of $('f-light').children) b.setAttribute('aria-pressed', b.dataset.v === S.light);
+  $('wm').disabled = !S.bar || S.waves <= 1;
+  $('wp').disabled = !S.bar || S.waves >= 6;
+}
+let applyTimer = 0;
+function set(patch, now) {
+  Object.assign(S, patch); syncForm();
+  clearTimeout(applyTimer);
+  if (now) apply(); else applyTimer = setTimeout(apply, 60);
+}
+$('f-text').addEventListener('input', e => set({text: e.target.value.trim() ? e.target.value : ' '}));
+$('f-rep').addEventListener('input', e => set({repeats: +e.target.value}));
+$('f-bar').addEventListener('change', e => set({bar: e.target.checked}, true));
+$('wm').addEventListener('click', () => set({waves: Math.max(1, S.waves - 1)}, true));
+$('wp').addEventListener('click', () => set({waves: Math.min(6, S.waves + 1)}, true));
+$('f-light').addEventListener('click', e => { const v = e.target.dataset?.v; if (v) set({light: v}, true); });
+$('resetD').addEventListener('click', () => { $('f-text').value = DESIGN.text; set({...DESIGN}, true); });
+
+// ---------- 3D controls ----------
+const spinBtn = $('spin');
+const setSpin = on => { controls.autoRotate = on; spinBtn.textContent = on ? 'Pause spin' : 'Spin'; };
+spinBtn.addEventListener('click', () => setSpin(!controls.autoRotate));
+$('reset').addEventListener('click', () => { camera.position.copy(HOME_DIR).multiplyScalar(homeDist); controls.target.set(0, 0, 0); controls.update(); });
+controls.addEventListener('start', () => setSpin(false));
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) setSpin(false);
+
+// ---------- start ----------
+function start(saved) {
+  if (saved && typeof saved === 'object') for (const k in DESIGN) if (typeof saved[k] === typeof DESIGN[k]) S[k] = saved[k];
+  Promise.race([document.fonts.load(fontAt(100)), new Promise(r => setTimeout(r, 2500))]).then(() => {
+    buildBody();
+    apply();
+    syncForm();
+    $('load').remove();
+    route();
+    renderer.setAnimationLoop(() => { if (tab === 'ring') { controls.update(); renderer.render(scene, camera); } });
+  });
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
